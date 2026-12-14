@@ -1,0 +1,323 @@
+<!doctype html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tournament HUD</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#0c0e13;color:#eef0f5;font:14px system-ui,"Noto Sans Bengali",sans-serif}
+button,input,select{font:inherit;color:inherit;background:#1d212c;border:1px solid #343a49;border-radius:6px;padding:6px 9px}
+button{cursor:pointer}button:hover{border-color:#ffb21e}
+#app{max-width:1200px;margin:auto;padding:14px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0}
+.bar label{display:flex;gap:5px;align-items:center}
+.primary{background:#ffb21e;color:#14100a;font-weight:700;border-color:#ffb21e}
+textarea{width:100%;font:inherit;color:inherit;background:#1d212c;border:1px solid #343a49;border-radius:6px;padding:8px}
+details{margin:10px 0}summary{cursor:pointer;font-weight:700}
+#url{flex:1;min-width:200px}
+#preview{position:relative;width:100%;aspect-ratio:16/9;overflow:hidden;border:1px solid #343a49;border-radius:8px;background:linear-gradient(135deg,#27343a,#141a20)}
+#teams{display:grid;grid-template-columns:repeat(auto-fill,minmax(360px,1fr));gap:10px}
+@media(max-width:420px){#teams{grid-template-columns:1fr}}
+.team{background:#151922;border:1px solid #2b303d;border-radius:8px;padding:9px}
+.team header{display:flex;gap:6px;margin-bottom:6px}.team header input{font-weight:700;flex:1;min-width:0}
+.p{border-top:1px solid #2b303d;padding:7px 0}
+.p .r{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:4px}
+.p input.nm{flex:1;min-width:0}.p button{padding:3px 7px;font-size:12px}
+.p .info{font-size:12px;color:#aab1c2}
+/* overlay */
+.stage{width:1920px;height:1080px;position:absolute;left:0;top:0;transform-origin:0 0;font-family:"Rajdhani","Segoe UI",system-ui,"Noto Sans Bengali",sans-serif;text-transform:uppercase;color:#fff}
+.top{position:absolute;top:22px;left:50%;transform:translateX(-50%);display:flex;background:#10121a;border-bottom:4px solid #ffb21e;white-space:nowrap}
+.top div{padding:10px 30px;text-align:center;border-right:1px solid #ffffff22}
+.top small{display:block;font-size:14px;letter-spacing:2px;color:#ffb21e}.top b{font-size:28px}
+.list{position:absolute;right:22px;top:120px;width:500px}
+.row{display:grid;grid-template-columns:44px 1fr 92px 46px 60px;grid-template-rows:44px 28px;align-items:center;height:72px;margin-bottom:4px;background:#10121a;font-size:23px;font-weight:700;text-align:center}
+.row .rank{grid-row:1/3}.row .names{grid-column:2/6;display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding:0 8px 0 12px;font-size:16px;text-align:left;text-transform:none;align-self:start}
+.names span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.names .k{color:#ff6a5e}
+.row.h{grid-template-rows:none;height:32px;background:#ffb21e;color:#14100a;font-size:15px}
+.row .rank{align-self:stretch;display:grid;place-items:center;border-left:6px solid;background:#242732}
+.row .tn{text-align:left;padding-left:12px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.row.out{color:#777;filter:grayscale(1)}
+.pips{display:flex;gap:6px;justify-content:center}
+.pip{width:13px;height:30px;background:#3b3f4b;display:flex;align-items:flex-end}
+.pip i{display:block;width:100%;background:#fff}.pip.k i{background:#ff4a3d}
+.card{position:absolute;left:40px;bottom:40px;width:620px;background:#10121a;border-left:10px solid;padding:18px 24px}
+.card .n{font-size:46px;font-weight:800;line-height:1.1;text-transform:none}
+.card .m{display:flex;gap:18px;font-size:21px;color:#c9cddb;margin:4px 0 12px}
+.card .role{background:#ffb21e;color:#14100a;padding:0 12px;font-weight:800}
+.hp{height:30px;background:#343846;position:relative}.hp i{display:block;height:100%}
+.hp span{position:absolute;right:10px;top:0;font-size:22px;font-weight:800;text-shadow:0 0 4px #000}
+.alert{position:absolute;top:130px;left:50%;transform:translateX(-50%);background:#c92a22;padding:12px 50px;font-size:34px;font-weight:800;white-space:nowrap}
+.board{position:absolute;inset:60px 260px;background:#10121a;padding:30px 50px;border-top:8px solid #ffb21e}
+.board h2{font-size:46px;text-align:center;margin-bottom:18px}
+.board table{width:100%;border-collapse:collapse;font-size:27px;font-weight:700;text-align:center}
+.board td,.board th{padding:8px;border-bottom:1px solid #ffffff22}.board th{color:#ffb21e;font-size:20px}
+.stage{width:max-content;height:auto;position:relative}
+.stage .list,.stage .card,.stage .top,.stage .board{position:relative;inset:auto;transform:none}
+.stage .top{display:inline-flex}.stage .card{width:620px}.stage .board{width:1100px}
+.stage .alert{top:0;font-size:24px;padding:4px 16px}
+#preview{aspect-ratio:auto;padding:8px;max-height:240px;overflow:auto}
+.link{display:flex;gap:6px;align-items:center;margin:6px 0}.link b{width:110px;flex:none}.link input{flex:1;min-width:0}
+body.ov{overflow:hidden;background:transparent}
+
+/* new design */
+.stage{font-style:italic}
+.stage .top{display:inline-flex;align-items:flex-start;background:none;border:0;padding:4px 8px 14px;filter:drop-shadow(0 4px 8px #0009)}
+.stage .top>div{border:0;white-space:nowrap;text-align:center}
+.stage .top small{display:block;font-size:13px;letter-spacing:3px;font-weight:700}
+.stage .top b{display:block;font-weight:900;line-height:1.15}
+.stage .top .wing{min-width:230px;height:58px;padding:7px 46px;background:linear-gradient(180deg,#2a1458,#120a2b);border-bottom:3px solid #22e0ff}
+.stage .top .wing small{color:#22e0ff}.stage .top .wing b{font-size:25px}
+.stage .top .l{clip-path:polygon(0 0,100% 0,100% 100%,28px 100%);margin-right:-20px}
+.stage .top .r{clip-path:polygon(0 0,100% 0,calc(100% - 28px) 100%,0 100%);margin-left:-20px}
+.stage .top .core{position:relative;z-index:1;min-width:330px;height:76px;padding:11px 50px;color:#1b0b33;background:linear-gradient(100deg,#ff9d00,#ffe66b 50%,#ff9d00);clip-path:polygon(0 0,100% 0,calc(100% - 34px) 100%,34px 100%)}
+.stage .top .core small{color:#5a1b00}.stage .top .core b{font-size:36px}
+.stage .list{width:500px;filter:drop-shadow(0 4px 8px #0008)}
+.stage .list .row{margin-bottom:5px;height:68px;grid-template-rows:40px 28px;background:linear-gradient(90deg,color-mix(in srgb,var(--c) 55%,#160b30) 0,#1b0f3a 45%,#0d0820 100%);clip-path:polygon(0 0,100% 0,100% calc(100% - 14px),calc(100% - 14px) 100%,0 100%);border-right:4px solid var(--c)}
+.stage .list .row.h{height:36px;grid-template-rows:none;background:linear-gradient(90deg,#ff9d00,#ffe66b,#ff9d00);color:#1b0b33;border:0;font-weight:900;letter-spacing:0;font-size:12px;clip-path:polygon(14px 0,100% 0,100% 100%,0 100%,0 14px)}
+.stage .list .row.h .tn{font-size:18px}
+.stage .list .rank{background:none;border:0;display:grid;place-items:center}
+.stage .list .rank em{display:grid;place-items:center;width:34px;height:38px;background:#fff;color:#160b30;font-size:20px;font-weight:900;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%)}
+.stage .list .r1 .rank em{background:linear-gradient(#fff3a0,#ffb300)}
+.stage .list .r2 .rank em{background:linear-gradient(#fff,#aebdd0)}
+.stage .list .r3 .rank em{background:linear-gradient(#ffd2a6,#c9722f)}
+.stage .list .tn{font-size:22px;font-weight:900}
+.stage .list .pts{font-size:26px;font-weight:900;color:#ffe66b}
+.stage .list .pips{gap:4px}.stage .list .pip{width:11px;height:24px;transform:skewX(-14deg)}
+.stage .list .pip i{background:linear-gradient(#b8fbff,#22e0ff)}.stage .list .pip.k i{background:#ff2e63}
+.stage .list .names{color:#d9d2f5;font-style:normal}
+.stage .list .row.out{color:#8a849c;filter:grayscale(1)}
+
+.logo{display:inline-grid;place-items:center;flex:none;width:32px;height:32px;border-radius:50%;object-fit:cover;border:2px solid #fff;background:#160b30;color:#fff;font:900 13px system-ui,sans-serif;text-transform:uppercase;text-shadow:0 1px 2px #000;vertical-align:middle}
+.up{border:1px solid #343a49;border-radius:6px;padding:6px 9px;cursor:pointer;white-space:nowrap}
+.stage .list .tn{display:flex;align-items:center;gap:8px;min-width:0;padding-left:6px}
+.stage .list .tn>span:last-child{overflow:hidden;text-overflow:ellipsis}
+.stage .list .row.h .tn{padding-left:6px}
+.stage .list .row:not(.h) .tn{font-size:19px}
+.stage .list.sc .row:not(.h) .tn{font-size:17px}
+/* option 2: one line, big logo */
+.stage .list.sb .row{height:50px;grid-template-rows:50px}
+.stage .list.sb .row.h{height:32px;grid-template-rows:none}
+.stage .list.sb .names{display:none}.stage .list.sb .rank{grid-row:auto}
+.stage .list.sb .row:not(.h) .logo{width:40px;height:40px;border-radius:8px;border-color:var(--c)}
+/* option 3: white card, logo spans both lines */
+.stage .list.sc .row{position:relative;background:#f7f7fb;color:#15102b;border-right:8px solid var(--c)}
+.stage .list.sc .row.h{background:#15102b;color:#fff}
+.stage .list.sc .row:not(.h) .logo{position:absolute;left:48px;top:8px;width:52px;height:52px;border:3px solid var(--c);border-radius:12px;font-size:19px}
+.stage .list.sc .row:not(.h) .tn,.stage .list.sc .names{padding-left:66px}
+.stage .list.sc .rank em{background:#15102b;color:#fff}
+.stage .list.sc .names{color:#4a4466}.stage .list.sc .names .k{color:#d9123f}
+.stage .list.sc .pts{color:#c2410c}
+.stage .list.sc .pip{background:#cfcde0}.stage .list.sc .pip i{background:#15102b}.stage .list.sc .pip.k i{background:#d9123f}
+.stage .list.sc .row.out{color:#777;background:#c9c9cf}
+</style>
+</head>
+<body>
+<div id="app">
+  <h2>🎮 টুর্নামেন্ট HUD কন্ট্রোল</h2>
+  <details open><summary>🔌 অনলাইন সংযোগ</summary>
+  <p>Firebase Realtime Database-এর লিংক বসান</p>
+  <div class="bar"><input id="db" style="flex:1;min-width:220px" placeholder="https://xxxx-default-rtdb.firebaseio.com">
+  <button class="primary" id="conn">কানেক্ট</button></div>
+  <b id="status">⚪ কানেক্ট হয়নি</b>
+  <div id="links"></div>
+  </details>
+  <details><summary>📋 সব নাম একসাথে বসান</summary>
+  <p>প্রতি লাইনে একটি টিম: টিমের নাম, প্লেয়ার১, প্লেয়ার২, প্লেয়ার৩, প্লেয়ার৪</p>
+  <textarea id="bulk" rows="6" placeholder="Dhaka Kings, Rakib, Sabbir, Nayeem, Tanvir"></textarea>
+  <button id="load">নাম বসাও</button> <span id="loadmsg"></span>
+  </details>
+  <div class="bar">
+    <label>টুর্নামেন্ট <input data-s="title" size="16"></label>
+    <label>ম্যাচ <input data-s="match" type="number" min="1" style="width:70px"></label>
+    <label>ম্যাপ <input data-s="map" size="12"></label>
+    <label>লিস্ট ডিজাইন <select data-s="style"><option value="a">১. ব্যাজ</option><option value="b">২. ছোট লিস্ট</option><option value="c">৩. সাদা কার্ড</option></select></label>
+    <label>টিম সংখ্যা <input data-s="count" type="number" min="2" max="12" style="width:65px"></label>
+  </div>
+  <div class="bar">
+    <label>প্লেসমেন্ট পয়েন্ট (১ম থেকে) <input data-s="pts" size="30"></label>
+    <label>প্রতি কিল <input data-s="kp" type="number" style="width:65px"></label>
+  </div>
+  <div id="preview"><div class="stage" id="stage"></div></div>
+  <div class="bar">
+    <button id="board">পয়েন্ট টেবিল দেখাও/লুকাও</button>
+    <button id="next">ম্যাচ শেষ → পরের ম্যাচ</button>
+    <button id="reset">সব রিসেট</button>
+  </div>
+  <div id="teams"></div>
+</div>
+<script>
+const KEY='ffhudm', Q=new URLSearchParams(location.search), isOv=Q.has('v'), VIEW=Q.get('v')||'list', MAX=200;
+const COL=['#ff4a3d','#3d8bff','#ffd23d','#38d27a','#b46bff','#ff8a2a','#22d3d3','#ff5fa8','#a3d93a','#8a93ff','#d9a066','#cfd6e4'];
+const ROLES=['Rusher','Sniper','Supporter','IGL','Bomber','Flanker'];
+const fresh=()=>({title:'MY CUSTOM CUP',match:1,map:'BERMUDA',count:12,style:'a',pts:'12,9,8,7,6,5,4,3,2,1,0,0',kp:1,
+ sel:[0,0],showCard:true,showBoard:false,out:[],alert:'',alertAt:0,
+ teams:Array.from({length:12},(_,t)=>({name:'TEAM '+(t+1),total:0,booyah:0,totalK:0,
+  players:Array.from({length:4},(_,p)=>({name:'Player '+(p+1),role:ROLES[p],hp:MAX,st:'alive',kills:0}))}))});
+let S=fresh();
+try{const v=JSON.parse(localStorage.getItem(KEY));if(v&&v.teams)S=v}catch(e){}
+
+const logo=t=>{const T=S.teams[t];return T.logo?`<img class="logo" alt="" src="${esc(T.logo)}">`:`<span class="logo" style="background:${COL[t]}">${esc(String(T.name).trim().split(/\s+/).map(w=>[...w][0]||'').join('').slice(0,2))}</span>`};
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const n=()=>Math.min(12,Math.max(2,parseInt(S.count)||12));
+const ids=()=>[...Array(n()).keys()];
+const wiped=t=>S.teams[t].players.every(p=>p.st==='dead');
+const kills=t=>S.teams[t].players.reduce((a,p)=>a+p.kills,0);
+function place(t){
+  const out=S.out.filter(i=>i<n()), k=out.indexOf(t);
+  if(k>=0)return n()-k;
+  return out.length===n()-1?1:0;
+}
+function matchPts(t){
+  const pl=place(t), table=String(S.pts).split(',').map(Number);
+  return (pl?table[pl-1]||0:0)+kills(t)*(Number(S.kp)||0);
+}
+const total=t=>S.teams[t].total+matchPts(t);
+
+function overlay(view){
+  const alive=ids().filter(t=>!wiped(t)).length;
+  const men=ids().reduce((a,t)=>a+S.teams[t].players.filter(p=>p.st!=='dead').length,0);
+  if(view==='top')return `<div class="top"><div class="wing l"><small>MAP</small><b>${esc(S.map)}</b></div><div class="core"><small>${esc(S.title)}</small><b>MATCH ${esc(S.match)}</b></div><div class="wing r"><small>ALIVE • ${alive} TEAMS</small><b>${men}</b></div></div>`;
+  if(view==='board'){
+    if(!S.showBoard)return '';
+    const rank=ids().sort((a,b)=>total(b)-total(a)||S.teams[b].booyah-S.teams[a].booyah||a-b);
+    return `<div class="board"><h2>Overall Standings</h2><table><tr><th>#</th><th>TEAM</th><th>WINS</th><th>KILLS</th><th>POINTS</th></tr>${rank.map((t,i)=>`<tr><td>${i+1}</td><td style="border-left:6px solid ${COL[t]};text-align:left">${logo(t)} ${esc(S.teams[t].name)}</td><td>${S.teams[t].booyah+(place(t)===1?1:0)}</td><td>${S.teams[t].totalK+kills(t)}</td><td>${total(t)}</td></tr>`).join('')}</table></div>`;
+  }
+  const order=ids().sort((a,b)=>wiped(a)-wiped(b)||total(b)-total(a)||kills(b)-kills(a)||a-b);
+  let h=`<div class="list s${S.style==='b'||S.style==='c'?S.style:'a'}"><div class="row h"><span>RANK</span><span class="tn">SQUAD</span><span>STATUS</span><span>KILL</span><span>PTS</span></div>${order.map((t,i)=>`<div class="row r${i+1} ${wiped(t)?'out':''}" style="--c:${COL[t]}"><span class="rank"><em>${i+1}</em></span><span class="tn">${logo(t)}<span>${esc(S.teams[t].name)}</span></span><span class="pips">${S.teams[t].players.map(p=>`<span class="pip ${p.st==='knocked'?'k':''}"><i style="height:${p.st==='dead'?0:p.st==='knocked'?100:p.hp/MAX*100}%"></i></span>`).join('')}</span><span>${kills(t)}</span><span class="pts">${total(t)}</span><span class="names">${S.teams[t].players.map(p=>p.st==='dead'?'<span></span>':`<span class="${p.st==='knocked'?'k':''}">${esc(p.name)}</span>`).join('')}</span></div>`).join('')}</div>`;
+  if(S.alert&&Date.now()-S.alertAt<4000)h+=`<div class="alert">${esc(S.alert)}</div>`;
+  return h;
+}
+
+function draw(){
+  const st=document.getElementById('stage');
+  st.innerHTML=overlay(VIEW);
+  const w=st.offsetWidth||1,h=st.offsetHeight||1, box=document.getElementById('preview');
+  const k=isOv?Math.min(innerWidth/w,innerHeight/(h||1)):Math.min(1,(box.clientWidth-16)/w);
+  st.style.transform=`scale(${k})`;
+  if(!isOv)box.style.height=h*k+18+'px';
+}
+const node=(db,room)=>db+'/hud/'+room+'.json';
+
+if(isOv){
+  document.body.className='ov';
+  document.body.innerHTML='<div class="stage" id="stage"></div>';
+  const url=node(Q.get('db'),Q.get('room'));
+  const take=str=>{try{const v=JSON.parse(str);if(v&&v.teams&&(v.at||0)>=(S.at||0)){S=v;draw()}}catch(e){}};
+  S.at=0;
+  new EventSource(url).addEventListener('put',e=>take(JSON.parse(e.data).data));
+  setInterval(()=>fetch(url,{cache:'no-store'}).then(r=>r.json()).then(take).catch(()=>{}),12000);
+  addEventListener('resize',draw);setInterval(draw,1000);draw();
+}else{
+  const $=q=>document.querySelector(q);
+  let db='', room='', busy=false, dirty=false;
+  const status=t=>$('#status').textContent=t;
+  async function send(){
+    if(!db)return;
+    if(busy){dirty=true;return}
+    busy=true;
+    try{
+      const r=await fetch(node(db,room),{method:'PUT',body:JSON.stringify(JSON.stringify(S))});
+      if(!r.ok)throw r.status;
+      status('🟢 কানেক্টেড — লাইভে পাঠানো হয়েছে');
+    }catch(e){status(e===401?'🔴 Firebase Rules ঠিক নেই':'🔴 পাঠানো যায়নি — ইন্টারনেট ও লিংক দেখুন');setTimeout(send,3000)}
+    busy=false;
+    if(dirty){dirty=false;send()}
+  }
+  const sync=()=>{S.at=Date.now();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}send();draw()};
+  const info=p=>p.st==='dead'?'☠ আউট':p.st==='knocked'?'🔻 নকড':'❤ '+p.hp+' HP';
+  function panel(){
+    document.querySelectorAll('[data-s]').forEach(e=>e.value=S[e.dataset.s]);
+    $('#teams').innerHTML=ids().map(t=>`<div class="team" style="border-top:4px solid ${COL[t]}"><header>${logo(t)}<input data-t="${t}" value="${esc(S.teams[t].name)}"><label class="up">🖼 লোগো<input type="file" accept="image/*" data-logo="${t}" hidden></label></header>${S.teams[t].players.map((p,i)=>`<div class="p" data-t="${t}" data-p="${i}"><div class="r"><input class="nm" data-f="name" value="${esc(p.name)}"><select data-f="role">${ROLES.map(r=>`<option ${r===p.role?'selected':''}>${r}</option>`).join('')}</select></div><div class="r"><button data-a="-50">−50</button><button data-a="-20">−20</button><button data-a="+20">+20</button><button data-a="full">ফুল</button><button data-a="knock">নক</button><button data-a="dead">আউট</button><button data-a="kill">+কিল</button><button data-a="unkill">−কিল</button></div><div class="info">${info(p)} · কিল ${p.kills}</div></div>`).join('')}</div>`).join('');
+  }
+  function track(t){
+    const had=S.out.includes(t);
+    if(wiped(t)&&!had){S.out.push(t);S.alert=S.teams[t].name+' ELIMINATED';S.alertAt=Date.now();setTimeout(sync,4100)}
+    if(!wiped(t)&&had)S.out=S.out.filter(x=>x!==t);
+  }
+  $('#teams').addEventListener('click',e=>{
+    const a=e.target.dataset.a;if(!a)return;
+    const box=e.target.closest('.p'),t=+box.dataset.t,i=+box.dataset.p,p=S.teams[t].players[i];
+    if(a==='show'){S.sel=[t,i];S.showCard=true;S.showBoard=false}
+    else if(a==='kill')p.kills++;
+    else if(a==='unkill')p.kills=Math.max(0,p.kills-1);
+    else if(a==='knock'){p.st='knocked';p.hp=0}
+    else if(a==='dead'){p.st='dead';p.hp=0}
+    else if(a==='full'){p.st='alive';p.hp=MAX}
+    else{
+      const d=+a;
+      if(p.st!=='alive'){if(d>0){p.st='alive';p.hp=d}}
+      else{p.hp=Math.min(MAX,Math.max(0,p.hp+d));if(!p.hp)p.st='knocked'}
+    }
+    track(t);box.querySelector('.info').textContent=info(p)+' · কিল '+p.kills;sync();
+  });
+  $('#teams').addEventListener('input',e=>{
+    const el=e.target;
+    if(el.dataset.logo!==undefined)return;
+    if(el.dataset.f){const b=el.closest('.p');S.teams[+b.dataset.t].players[+b.dataset.p][el.dataset.f]=el.value}
+    else S.teams[+el.dataset.t].name=el.value;
+    sync();
+  });
+  $('#teams').addEventListener('change',e=>{
+    const el=e.target,file=el.files&&el.files[0];
+    if(el.dataset.logo===undefined||!file)return;
+    const img=new Image(),src=URL.createObjectURL(file);
+    img.onload=()=>{
+      const c=document.createElement('canvas');c.width=c.height=64;
+      const k=Math.min(64/img.width,64/img.height),w=img.width*k,h=img.height*k;
+      c.getContext('2d').drawImage(img,(64-w)/2,(64-h)/2,w,h);
+      S.teams[+el.dataset.logo].logo=c.toDataURL('image/webp',.85);URL.revokeObjectURL(src);panel();sync();
+    };
+    img.onerror=()=>status('🔴 ছবিটি খোলা যায়নি');
+    img.src=src;
+  });
+  document.querySelectorAll('[data-s]').forEach(el=>el.addEventListener('change',()=>{
+    S[el.dataset.s]=el.value;
+    if(el.dataset.s==='count'){S.count=n();S.out=S.out.filter(x=>x<S.count);if(S.sel[0]>=S.count)S.sel=[0,0];panel()}
+    sync();
+  }));
+  const twice=(b,run)=>{let armed=0,label;b.onclick=()=>{
+    if(armed){clearTimeout(armed);armed=0;b.textContent=label;run()}
+    else{label=b.textContent;b.textContent='নিশ্চিত? আবার চাপুন';armed=setTimeout(()=>{armed=0;b.textContent=label},3000)}}};
+  function links(){
+    const base=location.href.split(/[?#]/)[0], names={list:'টিম লিস্ট',top:'উপরের বার',board:'পয়েন্ট টেবিল'};
+    $('#links').innerHTML='<p>লাইভ ফোনের জন্য লিংক:</p>'+Object.keys(names).map(v=>`<div class="link"><b>${names[v]}</b><input readonly value="${esc(base+'?v='+v+'&db='+encodeURIComponent(db)+'&room='+room)}"><button data-copy>কপি</button></div>`).join('');
+  }
+  $('#links').onclick=e=>{
+    if(!e.target.hasAttribute('data-copy'))return;
+    const i=e.target.previousElementSibling;i.select();
+    (navigator.clipboard?navigator.clipboard.writeText(i.value):Promise.reject()).catch(()=>document.execCommand('copy'));
+    e.target.textContent='✔ হয়েছে';
+  };
+  async function connect(){
+    const v=$('#db').value.trim().replace(/\/+$/,'');
+    if(!/^https:\/\/[^/]+\.(firebaseio\.com|firebasedatabase\.app)$/.test(v)){status('🔴 Database লিংকটি ঠিক নয়');return}
+    db=v;
+    try{room=localStorage.getItem(KEY+'room')||''}catch(e){}
+    if(!room)room=[...crypto.getRandomValues(new Uint8Array(16))].map(b=>b.toString(16).padStart(2,'0')).join('');
+    try{localStorage.setItem(KEY+'room',room);localStorage.setItem(KEY+'db',db)}catch(e){}
+    links();status('⏳ কানেক্ট হচ্ছে');
+    try{const old=JSON.parse(await (await fetch(node(db,room))).json());if(old&&old.teams&&old.at>(S.at||0)){S=old;panel()}}catch(e){}
+    send();draw();
+  }
+  $('#conn').onclick=connect;
+  $('#load').onclick=()=>{
+    const lines=$('#bulk').value.split('\n').map(l=>l.split(/[,\t]/).map(x=>x.trim())).filter(l=>l[0]).slice(0,12);
+    lines.forEach((l,t)=>{S.teams[t].name=l[0];S.teams[t].players.forEach((p,i)=>{if(l[i+1])p.name=l[i+1]})});
+    if(lines.length>1){S.count=lines.length;S.out=S.out.filter(x=>x<S.count);S.sel=[0,0]}
+    $('#loadmsg').textContent=lines.length+'টি টিম বসানো হয়েছে';panel();sync();
+  };
+  $('#board').onclick=()=>{S.showBoard=!S.showBoard;sync()};
+  twice($('#next'),()=>{
+    const res=ids().map(t=>[matchPts(t),kills(t),place(t)===1]);
+    res.forEach(([pt,k,w],t)=>{const T=S.teams[t];T.total+=pt;T.totalK+=k;if(w)T.booyah++;T.players.forEach(p=>{p.hp=MAX;p.st='alive';p.kills=0})});
+    S.out=[];S.alert='';S.match=(parseInt(S.match)||0)+1;S.showBoard=true;panel();sync();
+  });
+  twice($('#reset'),()=>{S=fresh();panel();sync()});
+  addEventListener('resize',draw);
+  panel();draw();
+  try{const v=localStorage.getItem(KEY+'db');if(v){$('#db').value=v;connect()}}catch(e){}
+}
+</script>
+</body>
+</html>
